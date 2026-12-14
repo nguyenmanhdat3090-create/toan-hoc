@@ -18,6 +18,9 @@ DATA_FILE = "data.json"
 # Đặt True nếu muốn lấy đủ 27 số mỗi ngày; đặt False nếu chỉ lấy 1 số (2 số cuối giải ĐB)
 USE_ALL_27_NUMBERS = True
 
+# Số ngày lịch sử gần nhất muốn nạp và duy trì trong data.json
+HISTORY_DAYS = 120
+
 
 def fetch_url_text(url: str) -> str:
     """Tải nội dung văn bản từ URL với User-Agent chuẩn."""
@@ -103,9 +106,9 @@ def main():
     else:
         data = {"updated_at": "", "history": []}
 
-    # Nếu lịch sử đang ít hơn 10 ngày, tự động nạp thêm 365 ngày thực tế làm nền
-    if len(data.get("history", [])) < 10:
-        seeded = seed_initial_history(365)
+    # Nếu lịch sử đang ít hơn số ngày yêu cầu, tự động nạp sẵn 120 ngày thực tế làm nền
+    if len(data.get("history", [])) < HISTORY_DAYS:
+        seeded = seed_initial_history(HISTORY_DAYS)
         if seeded:
             data["history"] = seeded
             print(f"Đã nạp sẵn {len(seeded)} ngày lịch sử thực tế.")
@@ -119,12 +122,12 @@ def main():
                 "date": rss_date,
                 "numbers": latest_numbers
             })
-            # Giữ tối đa 500 ngày gần nhất để file JSON luôn nhẹ và tải nhanh
-            data["history"] = data["history"][-500:]
             print(f"Đã thêm dữ liệu ngày {rss_date}: {len(latest_numbers)} số.")
         else:
             print(f"Dữ liệu ngày {rss_date} đã có sẵn trong data.json.")
 
+    # Luôn giữ đúng cửa sổ 120 ngày gần nhất
+    data["history"] = data["history"][-HISTORY_DAYS:]
     data["updated_at"] = now_vn.strftime("%Y-%m-%d %H:%M")
 
     with open(DATA_FILE, "w", encoding="utf-8") as f:
