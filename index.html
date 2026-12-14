@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng Xác Suất & Phân Tích Chu Kỳ 00–99</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            paper: '#F8FAFC',
+            ink: '#0F172A',
+            muted: '#64748B',
+            accent: '#2563EB',
+            editorial: '#1E293B',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    .card-surface {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.02);
+    }
+    .heatmap-cell {
+      transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .heatmap-cell:hover {
+      transform: translateY(-2px);
+      z-index: 10;
+    }
+    /* Custom scrollbar for textarea & tables */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 border border-slate-700">
+      <span id="toastIcon" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toastMsg" class="font-medium">Đã cập nhật dữ liệu</span>
+    </div>
+  </div>
+
+  <!-- Top Editorial Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+            PHÒNG THÍ NGHIỆM XÁC SUẤT
+          </span>
+          <span id="headerDatasetBadge" class="text-xs font-mono text-slate-500">200 ngày • 1 số/ngày</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-1">
+          Mô Phỏng Xác Suất & Phân Tích Chu Kỳ (00–99)
+        </h1>
+      </div>
+
+      <div class="flex items-center gap-2 self-start sm:self-center">
+        <button id="toggleDataDrawerBtn" type="button"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+          </svg>
+          <span>Dữ liệu lịch sử</span>
+          <svg id="drawerChevron" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. COLLAPSIBLE DATA MANAGEMENT PANEL -->
+    <section id="dataDrawer" class="card-surface rounded-2xl overflow-hidden transition-all duration-300">
+      <div class="p-5 sm:p-6 bg-slate-50/70 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+            <span>1. Nguồn Dữ Liệu Lịch Sử & Tham Số Kịch Bản</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Tùy chỉnh số lượng kết quả mỗi ngày, sinh dữ liệu giả lập chuẩn ngẫu nhiên hoặc dán chuỗi số thực tế của bạn.
+          </p>
+        </div>
+
+        <!-- Quick Generator Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-medium text-slate-500 mr-1">Tạo dữ liệu giả lập mới:</span>
+          <button type="button" onclick="generateMockDataset(100)"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition">
+            100 ngày
+          </button>
+          <button type="button" onclick="generateMockDataset(200)"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition">
+            200 ngày
+          </button>
+          <button type="button" onclick="generateMockDataset(300)"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition">
+            300 ngày
+          </button>
+          <button type="button" onclick="generateMockDataset(1000)"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 transition">
+            1.000 ngày
+          </button>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left Config: Mode & Numbers per day -->
+        <div class="lg:col-span-5 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+              Chế độ kết quả mỗi ngày
+            </label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" id="mode1Btn" onclick="setNumbersPerDayMode(1)"
+                class="mode-btn px-3 py-2.5 rounded-xl border text-left transition">
+                <div class="text-xs font-bold">1 số / ngày</div>
+                <div class="text-[11px] opacity-75 mt-0.5">Lý thuyết 1.0%</div>
+              </button>
+              <button type="button" id="mode27Btn" onclick="setNumbersPerDayMode(27)"
+                class="mode-btn px-3 py-2.5 rounded-xl border text-left transition">
+                <div class="text-xs font-bold">27 số / ngày</div>
+                <div class="text-[11px] opacity-75 mt-0.5">~23.77% có mặt</div>
+              </button>
+              <button type="button" id="modeCustomBtn" onclick="setNumbersPerDayMode('custom')"
+                class="mode-btn px-3 py-2.5 rounded-xl border text-left transition">
+                <div class="text-xs font-bold">Tùy chỉnh</div>
+                <div class="text-[11px] opacity-75 mt-0.5">Nhập K số/ngày</div>
+              </button>
+            </div>
+          </div>
+
+          <div id="customCountWrapper" class="hidden bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <label for="customNumbersPerDay" class="block text-xs font-medium text-slate-700 mb-1">
+              Số lượng con số quay mỗi ngày (1 – 50):
+            </label>
+            <div class="flex items-center gap-2">
+              <input id="customNumbersPerDay" type="number" min="1" max="50" value="5"
+                class="w-24 px-3 py-1.5 rounded-lg border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="button" onclick="applyCustomCount()"
+                class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700 transition">
+                Áp dụng & Tạo mẫu
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-blue-50/60 border border-blue-100 rounded-xl p-3.5 text-xs text-slate-600 space-y-1.5">
+            <div class="font-semibold text-slate-800 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>Cách tính xác suất lý thuyết độc lập</span>
+            </div>
+            <p id="theoryFormulaDesc">
+              Với <strong class="font-mono text-slate-800">K = 1</strong> số quay mỗi ngày (cho phép lặp trong ngày nếu K &gt; 1), xác suất một số bất kỳ xuất hiện ít nhất 1 lần trong ngày là:
+              <span class="font-mono font-semibold text-blue-700">1 - (99/100)^K = 1.00%</span>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Config: Raw Data Editor -->
+        <div class="lg:col-span-7 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <label for="rawDatasetInput" class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Chuỗi dữ liệu theo ngày (Dòng đầu = Ngày cũ nhất, Dòng cuối = Hôm nay)
+            </label>
+            <span id="parsedLineCount" class="text-xs font-mono text-slate-500">200 ngày hợp lệ</span>
+          </div>
+          <textarea id="rawDatasetInput" rows="5" spellcheck="false"
+            placeholder="Mỗi dòng là 1 ngày, các số từ 00-99 cách nhau bởi dấu cách hoặc dấu phẩy. Ví dụ:&#10;12, 45, 89&#10;03 77 12&#10;99"
+            class="w-full flex-1 p-3 rounded-xl border border-slate-300 font-mono text-xs leading-relaxed text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"></textarea>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400">
+              Hệ thống tự động chuẩn hóa số 1 chữ số (vd: <code class="text-slate-600">5</code> → <code class="text-slate-600">05</code>) và bỏ qua ký tự lạ.
+            </span>
+            <button type="button" onclick="applyUserDataset()"
+              class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition shadow-sm">
+              Áp dụng dữ liệu
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. DEEP-DIVE SINGLE NUMBER ANALYZER & MONTE CARLO -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left / Main Analysis Card (8 cols) -->
+      <div class="lg:col-span-8 card-surface rounded-2xl p-5 sm:p-6 space-y-6">
+        <!-- Number Selector Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div class="flex items-center gap-4">
+            <div class="relative">
+              <div id="selectedNumberBadge"
+                class="w-16 h-16 rounded-2xl bg-slate-900 text-white flex flex-col items-center justify-center shadow-sm">
+                <span class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">SỐ</span>
+                <span id="selectedNumberDisplay" class="font-mono text-2xl font-bold leading-none mt-0.5">07</span>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-lg font-bold text-slate-900">Phân Tích Chu Kỳ & Ngày Mai</h2>
+                <span id="numberStatusPill" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                  Đang nghỉ 12 ngày
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                Đánh giá xác suất có điều kiện cho ngày tiếp theo dựa trên trạng thái chu kỳ hiện tại.
+              </p>
+            </div>
+          </div>
+
+          <!-- Quick Input / Prev-Next -->
+          <div class="flex items-center gap-2 self-start sm:self-center">
+            <button type="button" onclick="stepSelectedNumber(-1)" title="Số trước"
+              class="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <div class="relative">
+              <input id="numberSearchInput" type="text" maxlength="2" value="07" aria-label="Nhập số 00 đến 99"
+                class="w-20 text-center font-mono font-bold text-base py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <button type="button" onclick="stepSelectedNumber(1)" title="Số tiếp theo"
+              class="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+          <!-- KPI 1: Current Gap -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="text-xs font-medium text-slate-500">Chu kỳ nghỉ hiện tại (Gap)</div>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span id="kpiCurrentGap" class="font-mono text-2xl font-bold text-slate-900">12</span>
+              <span class="text-xs text-slate-500">ngày</span>
+            </div>
+            <div id="kpiTotalHits" class="mt-1.5 text-[11px] text-slate-500">
+              Đã về 4 ngày trong lịch sử
+            </div>
+          </div>
+
+          <!-- KPI 2: Avg Cycle & Max Gap -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="text-xs font-medium text-slate-500">Chu kỳ TB / Gan cực đại</div>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span id="kpiAvgCycle" class="font-mono text-2xl font-bold text-slate-900">42.5</span>
+              <span class="text-xs text-slate-400">/</span>
+              <span id="kpiMaxGap" class="font-mono text-base font-semibold text-rose-600">88</span>
+              <span class="text-xs text-slate-500">ngày</span>
+            </div>
+            <div class="mt-1.5 text-[11px] text-slate-500">
+              Khoảng nghỉ trung bình & dài nhất
+            </div>
+          </div>
+
+          <!-- KPI 3: Empirical Markov Next-Day Probability -->
+          <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200">
+            <div class="text-xs font-semibold text-blue-800 flex items-center justify-between">
+              <span>Xác suất Markov ngày mai</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-mono">THỰC NGHIỆM</span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span id="kpiEmpiricalProb" class="font-mono text-2xl font-bold text-blue-700">2.45%</span>
+            </div>
+            <div id="kpiSampleNote" class="mt-1.5 text-[11px] text-blue-700/80">
+              Từ 18 mẫu trạng thái nghỉ ≥ 12 ngày
+            </div>
+          </div>
+
+          <!-- KPI 4: Theoretical Probability Comparison -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="text-xs font-medium text-slate-500 flex items-center justify-between">
+              <span>Xác suất lý thuyết độc lập</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600 font-mono">CHUẨN</span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="kpiTheoryProb" class="font-mono text-2xl font-bold text-slate-800">1.00%</span>
+              <span id="kpiDeltaBadge" class="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                +1.45%
+              </span>
+            </div>
+            <div class="mt-1.5 text-[11px] text-slate-500">
+              Biến cố ngẫu nhiên không trí nhớ
+            </div>
+          </div>
+        </div>
+
+        <!-- Monte Carlo Simulation Section -->
+        <div class="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <span>Mô Phỏng Monte Carlo: 10.000 Kịch Bản Cho Ngày Mai</span>
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Chạy thử 10.000 lần quay độc lập cho ngày kế tiếp để đối chiếu số lần xuất hiện của số <strong id="mcNumberInline" class="font-mono text-slate-800">07</strong>.
+              </p>
+            </div>
+            <button type="button" id="runMonteCarloBtn" onclick="runMonteCarloSimulation(true)"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 active:scale-[0.99] transition shadow-sm shrink-0">
+              <svg id="mcSpinner" class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Chạy lại 10.000 kịch bản</span>
+            </button>
+          </div>
+
+          <!-- Comparison Bars -->
+          <div class="space-y-3 pt-1">
+            <!-- Model A: Empirical Cycle Weight -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-semibold text-blue-800">Mô hình 1: Trọng số chu kỳ thực nghiệm (Markov)</span>
+                <span class="font-mono font-bold text-blue-700">
+                  <span id="mcEmpiricalHits">248</span> / 10.000 lượt (<span id="mcEmpiricalPct">2.48%</span>)
+                </span>
+              </div>
+              <div class="w-full h-3 bg-slate-200/80 rounded-full overflow-hidden">
+                <div id="mcEmpiricalBar" class="h-full bg-blue-600 rounded-full transition-all duration-500" style="width: 24.8%"></div>
+              </div>
+            </div>
+
+            <!-- Model B: Pure Independent Random -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-semibold text-slate-700">Mô hình 2: Ngẫu nhiên độc lập thuần túy</span>
+                <span class="font-mono font-bold text-slate-700">
+                  <span id="mcTheoryHits">103</span> / 10.000 lượt (<span id="mcTheoryPct">1.03%</span>)
+                </span>
+              </div>
+              <div class="w-full h-3 bg-slate-200/80 rounded-full overflow-hidden">
+                <div id="mcTheoryBar" class="h-full bg-slate-600 rounded-full transition-all duration-500" style="width: 10.3%"></div>
+              </div>
+            </div>
+          </div>
+
+          <p id="mcInsightText" class="text-xs text-slate-500 bg-white px-3 py-2 rounded-lg border border-slate-200/70">
+            Trong 10.000 kịch bản giả lập ngày mai, mô hình trọng số chu kỳ ghi nhận nhiều hơn ngẫu nhiên chuẩn 145 lượt xuất hiện.
+          </p>
+        </div>
+
+        <!-- Cycle Gap Distribution Histogram -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Biểu Đồ Phân Bổ Khoảng Cách Chu Kỳ (Số <span id="chartNumberTitle" class="font-mono">07</span>)</h3>
+              <p class="text-xs text-slate-500">Thống kê độ dài các khoảng nghỉ (số ngày) giữa các lần xuất hiện trong lịch sử.</p>
+            </div>
+            <span id="cycleCountBadge" class="text-xs font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+              0 chu kỳ hoàn chỉnh
+            </span>
+          </div>
+          <div class="relative h-56 w-full bg-slate-50/50 rounded-xl border border-slate-200/70 p-3">
+            <canvas id="cycleHistogramCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Sidebar: Top 10 Ranking Card (4 cols) -->
+      <div class="lg:col-span-4 card-surface rounded-2xl p-5 sm:p-6 flex flex-col">
+        <div class="pb-4 border-b border-slate-100">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Xếp Hạng Chu Kỳ</span>
+            <span class="text-xs font-mono text-slate-400">TOP 10</span>
+          </div>
+          <h2 class="text-lg font-bold text-slate-900 mt-0.5">Nổi Bật Cho Ngày Mai</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Các con số có xác suất mô phỏng ngày hôm sau cao nhất dựa trên trạng thái nghỉ hiện tại và dữ liệu quá khứ.
+          </p>
+        </div>
+
+        <div id="top10List" class="mt-4 space-y-2.5 flex-1 overflow-y-auto pr-1">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+          <span>Bấm vào một dòng để phân tích chi tiết</span>
+          <span class="font-mono">00–99</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 10x10 HEATMAP MATRIX (00–99) -->
+    <section class="card-surface rounded-2xl p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Bản Đồ Nhiệt Chu Kỳ Nghỉ (Lưới 00–99)</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Mỗi ô hiển thị con số và số ngày liên tiếp chưa xuất hiện (<span class="font-mono">Gap</span>). Bấm trực tiếp vào ô để tra cứu.
+          </p>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-slate-500 font-medium mr-1">Độ dài chu kỳ nghỉ:</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Vừa về (0–2d)
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-medium">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span> Bình thường
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-medium">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span> Chạm ngưỡng TB
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 font-medium">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span> Gan dài
+          </span>
+        </div>
+      </div>
+
+      <!-- 10x10 Responsive Grid -->
+      <div id="heatmapGrid" class="grid grid-cols-5 sm:grid-cols-10 gap-2 sm:gap-2.5">
+        <!-- 100 cells generated by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 4. TRANSPARENT EDITORIAL FOOTER -->
+  <footer class="bg-white border-t border-slate-200 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
+      <p class="leading-relaxed max-w-3xl">
+        <strong class="text-slate-700 font-semibold">Lưu ý minh bạch:</strong>
+        Đây là công cụ mô phỏng thống kê xác suất (Markov thực nghiệm &amp; Monte Carlo) và kiểm chứng quy luật số lớn phục vụ mục đích học tập, trực quan hóa dữ liệu và giải trí. Trong các phép thử ngẫu nhiên độc lập, lịch sử xuất hiện không làm thay đổi xác suất toán học thực tế của lượt kế tiếp.
+      </p>
+      <div class="font-mono text-[11px] text-slate-400 shrink-0">
+        Dải số 00–99 • Mô hình Monte Carlo 10k
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // GLOBAL STATE & CONFIGURATION
+    // =========================================================================
+    const state = {
+      dataset: [],            // Array of arrays of strings ['00'..'99'], index 0 = oldest day, last = today
+      numbersPerDay: 1,       // 1, 27, or custom K
+      isCustomMode: false,
+      selectedNumber: '07',   // '00' .. '99'
+      statsByNumber: {},      // Computed analytics for all 100 numbers
+      chartInstance: null,
+      drawerOpen: true
+    };
+
+    // =========================================================================
+    // UTILITY HELPERS
+    // =========================================================================
+    function pad2(num) {
+      return String(num).padStart(2, '0');
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastIcon = document.getElementById('toastIcon');
+
+      toastMsg.textContent = message;
+      toastIcon.className = isError
+        ? 'w-2 h-2 rounded-full bg-rose-400'
+        : 'w-2 h-2 rounded-full bg-emerald-400';
+
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2800);
+    }
+
+    // Theoretical probability of a specific number '00'..'99' appearing at least once in a day with K draws
+    function getTheoreticalDailyProb(k) {
+      return 1 - Math.pow(0.99, k);
+    }
+
+    // =========================================================================
+    // DATA GENERATION & PARSING
+    // =========================================================================
+    function generateMockDataset(days = 200, kOverride = null) {
+      const k = kOverride !== null ? kOverride : state.numbersPerDay;
+      const newDataset = [];
+
+      for (let d = 0; d < days; d++) {
+        const dayNumbers = [];
+        for (let i = 0; i < k; i++) {
+          const rand = Math.floor(Math.random() * 100);
+          dayNumbers.push(pad2(rand));
+        }
+        newDataset.push(dayNumbers);
+      }
+
+      state.dataset = newDataset;
+      syncTextareaFromDataset();
+      recomputeAllAnalytics();
+      showToast(`Đã tạo dữ liệu giả lập ${days} ngày (${k} số/ngày)`);
+    }
+
+    function syncTextareaFromDataset() {
+      const textarea = document.getElementById('rawDatasetInput');
+      textarea.value = state.dataset.map(row => row.join(' ')).join('\n');
+      document.getElementById('parsedLineCount').textContent = `${state.dataset.length} ngày hợp lệ`;
+    }
+
+    function applyUserDataset() {
+      const raw = document.getElementById('rawDatasetInput').value;
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      if (lines.length < 5) {
+        showToast('Vui lòng nhập ít nhất 5 ngày dữ liệu để phân tích chu kỳ.', true);
+        return;
+      }
+
+      const parsed = [];
+      let totalCount = 0;
+
+      for (const line of lines) {
+        // Split by commas, spaces, semicolons, tabs, pipes
+        const tokens = line.split(/[\s,;|]+/).filter(Boolean);
+        const validNums = [];
+        for (const tok of tokens) {
+          if (/^\d{1,2}$/.test(tok)) {
+            const val = parseInt(tok, 10);
+            if (val >= 0 && val <= 99) {
+              validNums.push(pad2(val));
+            }
+          }
+        }
+        if (validNums.length > 0) {
+          parsed.push(validNums);
+          totalCount += validNums.length;
+        }
+      }
+
+      if (parsed.length < 5) {
+        showToast('Dữ liệu không đủ dòng hợp lệ (cần tối thiểu 5 ngày).', true);
+        return;
+      }
+
+      state.dataset = parsed;
+      const avgPerDay = Math.max(1, Math.round(totalCount / parsed.length));
+      state.numbersPerDay = avgPerDay;
+      updateModeButtonsUI();
+
+      document.getElementById('parsedLineCount').textContent = `${parsed.length} ngày hợp lệ`;
+      recomputeAllAnalytics();
+      showToast(`Đã áp dụng ${parsed.length} ngày dữ liệu (~${avgPerDay} số/ngày)`);
+    }
+
+    function setNumbersPerDayMode(mode) {
+      const customWrapper = document.getElementById('customCountWrapper');
+      if (mode === 'custom') {
+        state.isCustomMode = true;
+        customWrapper.classList.remove('hidden');
+        const val = parseInt(document.getElementById('customNumbersPerDay').value, 10) || 5;
+        state.numbersPerDay = Math.min(50, Math.max(1, val));
+      } else {
+        state.isCustomMode = false;
+        customWrapper.classList.add('hidden');
+        state.numbersPerDay = mode;
+        generateMockDataset(state.dataset.length || 200, mode);
+      }
+      updateModeButtonsUI();
+    }
+
+    function applyCustomCount() {
+      const input = document.getElementById('customNumbersPerDay');
+      let val = parseInt(input.value, 10);
+      if (isNaN(val) || val < 1) val = 1;
+      if (val > 50) val = 50;
+      input.value = val;
+      state.numbersPerDay = val;
+      updateModeButtonsUI();
+      generateMockDataset(state.dataset.length || 200, val);
+    }
+
+    function updateModeButtonsUI() {
+      const m1 = document.getElementById('mode1Btn');
+      const m27 = document.getElementById('mode27Btn');
+      const mC = document.getElementById('modeCustomBtn');
+
+      const activeClass = 'border-blue-600 bg-blue-50 text-blue-900 shadow-sm';
+      const inactiveClass = 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
+
+      [m1, m27, mC].forEach(btn => {
+        btn.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${inactiveClass}`;
+      });
+
+      if (state.isCustomMode) {
+        mC.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${activeClass}`;
+      } else if (state.numbersPerDay === 1) {
+        m1.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${activeClass}`;
+      } else if (state.numbersPerDay === 27) {
+        m27.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${activeClass}`;
+      } else {
+        mC.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${activeClass}`;
+      }
+
+      const pTheory = getTheoreticalDailyProb(state.numbersPerDay) * 100;
+      document.getElementById('theoryFormulaDesc').innerHTML = `
+        Với <strong class="font-mono text-slate-800">K = ${state.numbersPerDay}</strong> số quay mỗi ngày, xác suất lý thuyết để một số bất kỳ xuất hiện ít nhất 1 lần trong ngày là:
+        <span class="font-mono font-semibold text-blue-700">1 - (99/100)^${state.numbersPerDay} = ${pTheory.toFixed(2)}%</span>.
+      `;
+      document.getElementById('headerDatasetBadge').textContent =
+        `${state.dataset.length} ngày • ${state.numbersPerDay} số/ngày`;
+    }
+
+    // =========================================================================
+    // STATISTICAL & MARKOV CYCLE ENGINE
+    // =========================================================================
+    function recomputeAllAnalytics() {
+      const N = state.dataset.length;
+      const pTheory = getTheoreticalDailyProb(state.numbersPerDay);
+      const expectedCycle = 1 / pTheory;
+
+      // Pre-convert each day into a Set for O(1) presence lookup
+      const daySets = state.dataset.map(arr => new Set(arr));
+
+      const stats = {};
+
+      for (let num = 0; num < 100; num++) {
+        const key = pad2(num);
+        const hitIndices = [];
+
+        for (let d = 0; d < N; d++) {
+          if (daySets[d].has(key)) {
+            hitIndices.push(d);
+          }
+        }
+
+        // 1. Current gap (days elapsed since last appearance)
+        const currentGap = hitIndices.length === 0
+          ? N
+          : (N - 1) - hitIndices[hitIndices.length - 1];
+
+        // 2. Completed cycle intervals between consecutive appearances
+        const gapsBetweenHits = [];
+        for (let i = 1; i < hitIndices.length; i++) {
+          gapsBetweenHits.push(hitIndices[i] - hitIndices[i - 1]);
+        }
+
+        // Max gap includes leading gap, internal gaps, and current trailing gap
+        let maxGap = currentGap;
+        if (hitIndices.length > 0 && hitIndices[0] > maxGap) {
+          maxGap = hitIndices[0];
+        }
+        for (const g of gapsBetweenHits) {
+          if (g > maxGap) maxGap = g;
+        }
+
+        const avgCycle = gapsBetweenHits.length > 0
+          ? gapsBetweenHits.reduce((a, b) => a + b, 0) / gapsBetweenHits.length
+          : expectedCycle;
+
+        // 3. Empirical Conditional Next-Day Probability (Markov State Matching)
+        // Track daily gap before day d for d = 0 .. N-2, and check if key appeared on day d+1
+        let runningGap = 0;
+        const gapTransitions = []; // { gapBeforeToday, hitTomorrow }
+
+        for (let d = 0; d < N - 1; d++) {
+          const hitToday = daySets[d].has(key);
+          runningGap = hitToday ? 0 : runningGap + 1;
+          const hitTomorrow = daySets[d + 1].has(key);
+          gapTransitions.push({ gap: runningGap, hitTomorrow });
+        }
+
+        // Match historical states where gap >= currentGap (or within a adaptive window if sample is small)
+        let matchingStates = gapTransitions.filter(t => t.gap >= currentGap);
+        let sampleScopeLabel = `nghỉ ≥ ${currentGap} ngày`;
+
+        // If currentGap is very high (rare event with < 5 historical occurrences), broaden window slightly for stable estimation
+        if (matchingStates.length < 5 && currentGap > 0) {
+          const lowerBound = Math.max(0, Math.floor(currentGap * 0.7));
+          matchingStates = gapTransitions.filter(t => t.gap >= lowerBound);
+          sampleScopeLabel = `nghỉ ≥ ${lowerBound} ngày`;
+        }
+
+        // Also blend with global pooled empirical hazard rate across all 100 numbers for statistical smoothing
+        const sampleCount = matchingStates.length;
+        const positiveHits = matchingStates.filter(t => t.hitTomorrow).length;
+
+        // Laplace-smoothed Bayesian empirical probability anchored to theoretical prior
+        // Prior strength = 8 pseudo-observations at theoretical rate pTheory
+        const priorWeight = 8;
+        const smoothedProb = (positiveHits + priorWeight * pTheory) / (sampleCount + priorWeight);
+
+        stats[key] = {
+          number: key,
+          totalHitDays: hitIndices.length,
+          currentGap,
+          avgCycle,
+          maxGap,
+          gapsBetweenHits,
+          empiricalProb: smoothedProb,
+          rawSampleCount: sampleCount,
+          rawPositiveHits: positiveHits,
+          sampleScopeLabel,
+          theoryProb: pTheory,
+          expectedCycle
+        };
+      }
+
+      state.statsByNumber = stats;
+      renderHeatmap();
+      renderTop10Ranking();
+      renderSelectedNumberDetail();
+    }
+
+    // =========================================================================
+    // RENDERING: HEATMAP (00-99)
+    // =========================================================================
+    function renderHeatmap() {
+      const grid = document.getElementById('heatmapGrid');
+      grid.innerHTML = '';
+
+      for (let num = 0; num < 100; num++) {
+        const key = pad2(num);
+        const item = state.statsByNumber[key];
+        const isSelected = key === state.selectedNumber;
+        const ratio = item.currentGap / Math.max(1, item.expectedCycle);
+
+        // Determine semantic color tier based on current gap vs expected cycle
+        let colorClasses = 'bg-white border-slate-200 text-slate-800 hover:border-slate-400';
+        let subColor = 'text-slate-400';
+
+        if (item.currentGap <= 2) {
+          colorClasses = 'bg-emerald-50/80 border-emerald-200 text-emerald-950 hover:border-emerald-400';
+          subColor = 'text-emerald-700';
+        } else if (ratio >= 1.5) {
+          colorClasses = 'bg-rose-50/90 border-rose-200 text-rose-950 hover:border-rose-400';
+          subColor = 'text-rose-700 font-semibold';
+        } else if (ratio >= 0.9) {
+          colorClasses = 'bg-amber-50/80 border-amber-200 text-amber-950 hover:border-amber-400';
+          subColor = 'text-amber-700';
+        }
+
+        if (isSelected) {
+          colorClasses += ' ring-2 ring-blue-600 border-blue-600 shadow-md';
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => selectNumber(key);
+        btn.className = `heatmap-cell rounded-xl border p-2 flex flex-col items-center justify-center text-center cursor-pointer ${colorClasses}`;
+        btn.innerHTML = `
+          <span class="font-mono text-sm sm:text-base font-bold leading-tight">${key}</span>
+          <span class="font-mono text-[10px] mt-0.5 ${subColor}">${item.currentGap}d</span>
+        `;
+        grid.appendChild(btn);
+      }
+    }
+
+    // =========================================================================
+    // RENDERING: TOP 10 RANKING
+    // =========================================================================
+    function renderTop10Ranking() {
+      const container = document.getElementById('top10List');
+      const all = Object.values(state.statsByNumber);
+
+      // Sort descending by empirical next-day probability, tie-break by currentGap
+      const sorted = all
+        .slice()
+        .sort((a, b) => (b.empiricalProb - a.empiricalProb) || (b.currentGap - a.currentGap))
+        .slice(0, 10);
+
+      container.innerHTML = sorted.map((item, idx) => {
+        const isSelected = item.number === state.selectedNumber;
+        const pct = (item.empiricalProb * 100).toFixed(2);
+        const diff = ((item.empiricalProb - item.theoryProb) * 100);
+        const diffSign = diff >= 0 ? '+' : '';
+
+        return `
+          <button type="button" onclick="selectNumber('${item.number}')"
+            class="w-full text-left px-3.5 py-2.5 rounded-xl border transition flex items-center justify-between gap-3 ${
+              isSelected
+                ? 'bg-blue-50/90 border-blue-400 shadow-sm'
+                : 'bg-slate-50/60 border-slate-200/80 hover:bg-white hover:border-slate-300'
+            }">
+            <div class="flex items-center gap-3">
+              <span class="w-5 text-xs font-mono font-bold ${idx < 3 ? 'text-blue-600' : 'text-slate-400'}">
+                #${idx + 1}
+              </span>
+              <span class="w-9 h-9 rounded-lg bg-slate-900 text-white font-mono font-bold text-sm flex items-center justify-center">
+                ${item.number}
+              </span>
+              <div>
+                <div class="text-xs font-semibold text-slate-800">
+                  Nghỉ <span class="font-mono">${item.currentGap}</span> ngày
+                </div>
+                <div class="text-[11px] text-slate-500">
+                  TB: <span class="font-mono">${item.avgCycle.toFixed(1)}d</span> • Mẫu: ${item.rawSampleCount}
+                </div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="font-mono text-sm font-bold text-blue-700">${pct}%</div>
+              <div class="font-mono text-[10px] ${diff >= 0 ? 'text-emerald-600' : 'text-slate-400'}">
+                ${diffSign}${diff.toFixed(2)}%
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // RENDERING: SINGLE NUMBER DEEP DIVE & MONTE CARLO
+    // =========================================================================
+    function selectNumber(numStr) {
+      const normalized = pad2(parseInt(numStr, 10) || 0);
+      state.selectedNumber = normalized;
+      document.getElementById('numberSearchInput').value = normalized;
+      renderHeatmap();
+      renderTop10Ranking();
+      renderSelectedNumberDetail();
+    }
+
+    function stepSelectedNumber(delta) {
+      const cur = parseInt(state.selectedNumber, 10);
+      const next = (cur + delta + 100) % 100;
+      selectNumber(pad2(next));
+    }
+
+    function renderSelectedNumberDetail() {
+      const item = state.statsByNumber[state.selectedNumber];
+      if (!item) return;
+
+      document.getElementById('selectedNumberDisplay').textContent = item.number;
+      document.getElementById('mcNumberInline').textContent = item.number;
+      document.getElementById('chartNumberTitle').textContent = item.number;
+
+      // Status Pill
+      const pill = document.getElementById('numberStatusPill');
+      if (item.currentGap === 0) {
+        pill.textContent = 'Vừa xuất hiện hôm nay';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+      } else if (item.currentGap >= item.expectedCycle * 1.5) {
+        pill.textContent = `Gan dài • Nghỉ ${item.currentGap} ngày`;
+        pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+      } else {
+        pill.textContent = `Đang nghỉ ${item.currentGap} ngày`;
+        pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+      }
+
+      // KPI Cards
+      document.getElementById('kpiCurrentGap').textContent = item.currentGap;
+      document.getElementById('kpiTotalHits').textContent =
+        `Về ${item.totalHitDays} / ${state.dataset.length} ngày trong lịch sử`;
+
+      document.getElementById('kpiAvgCycle').textContent = item.avgCycle.toFixed(1);
+      document.getElementById('kpiMaxGap').textContent = item.maxGap;
+
+      const empPct = item.empiricalProb * 100;
+      const theoPct = item.theoryProb * 100;
+      const diffPct = empPct - theoPct;
+
+      document.getElementById('kpiEmpiricalProb').textContent = `${empPct.toFixed(2)}%`;
+      document.getElementById('kpiSampleNote').textContent =
+        `Từ ${item.rawSampleCount} mẫu (${item.sampleScopeLabel}, nổ ${item.rawPositiveHits} lần)`;
+
+      document.getElementById('kpiTheoryProb').textContent = `${theoPct.toFixed(2)}%`;
+      const deltaBadge = document.getElementById('kpiDeltaBadge');
+      deltaBadge.textContent = `${diffPct >= 0 ? '+' : ''}${diffPct.toFixed(2)}%`;
+      deltaBadge.className = diffPct >= 0
+        ? 'text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700'
+        : 'text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700';
+
+      // Run Monte Carlo automatically for this number
+      runMonteCarloSimulation(false);
+
+      // Render Cycle Gap Histogram
+      renderCycleHistogram(item);
+    }
+
+    function runMonteCarloSimulation(withNotify = false) {
+      const item = state.statsByNumber[state.selectedNumber];
+      if (!item) return;
+
+      const TRIALS = 10000;
+      let empiricalHits = 0;
+      let theoryHits = 0;
+
+      for (let i = 0; i < TRIALS; i++) {
+        if (Math.random() < item.empiricalProb) empiricalHits++;
+        if (Math.random() < item.theoryProb) theoryHits++;
+      }
+
+      const empSimPct = (empiricalHits / TRIALS) * 100;
+      const theoSimPct = (theoryHits / TRIALS) * 100;
+
+      document.getElementById('mcEmpiricalHits').textContent = empiricalHits.toLocaleString('vi-VN');
+      document.getElementById('mcEmpiricalPct').textContent = `${empSimPct.toFixed(2)}%`;
+
+      document.getElementById('mcTheoryHits').textContent = theoryHits.toLocaleString('vi-VN');
+      document.getElementById('mcTheoryPct').textContent = `${theoSimPct.toFixed(2)}%`;
+
+      // Scale bars dynamically so differences are easy to read visually
+      const maxPct = Math.max(empSimPct, theoSimPct, 5);
+      const empWidth = Math.min(100, Math.max(3, (empSimPct / maxPct) * 92));
+      const theoWidth = Math.min(100, Math.max(3, (theoSimPct / maxPct) * 92));
+
+      document.getElementById('mcEmpiricalBar').style.width = `${empWidth}%`;
+      document.getElementById('mcTheoryBar').style.width = `${theoWidth}%`;
+
+      const diffHits = empiricalHits - theoryHits;
+      const insightEl = document.getElementById('mcInsightText');
+      if (diffHits > 0) {
+        insightEl.innerHTML = `Trong <strong class="font-mono">10.000</strong> kịch bản ngày mai, trọng số chu kỳ tạo ra <strong class="text-blue-700 font-mono">+${diffHits}</strong> lượt xuất hiện so với ngẫu nhiên độc lập.`;
+      } else if (diffHits < 0) {
+        insightEl.innerHTML = `Trong <strong class="font-mono">10.000</strong> kịch bản ngày mai, trọng số chu kỳ ít hơn ngẫu nhiên độc lập <strong class="text-slate-800 font-mono">${diffHits}</strong> lượt xuất hiện.`;
+      } else {
+        insightEl.innerHTML = `Trong <strong class="font-mono">10.000</strong> kịch bản ngày mai, cả hai mô hình cho kết quả cân bằng nhau (<strong class="font-mono">${empiricalHits}</strong> lượt).`;
+      }
+
+      if (withNotify) {
+        const spinner = document.getElementById('mcSpinner');
+        spinner.classList.add('animate-spin');
+        setTimeout(() => spinner.classList.remove('animate-spin'), 400);
+      }
+    }
+
+    // =========================================================================
+    // RENDERING: HISTOGRAM CHART (Chart.js)
+    // =========================================================================
+    function renderCycleHistogram(item) {
+      const canvas = document.getElementById('cycleHistogramCanvas');
+      const gaps = item.gapsBetweenHits;
+
+      document.getElementById('cycleCountBadge').textContent =
+        `${gaps.length} chu kỳ hoàn chỉnh`;
+
+      // Group gaps into dynamic bins
+      const maxVal = Math.max(...gaps, item.currentGap, 10);
+      const binCount = 8;
+      const binSize = Math.max(1, Math.ceil(maxVal / binCount));
+
+      const labels = [];
+      const counts = new Array(binCount).fill(0);
+
+      for (let b = 0; b < binCount; b++) {
+        const start = b * binSize + 1;
+        const end = (b + 1) * binSize;
+        labels.push(start === end ? `${start}d` : `${start}–${end}d`);
+      }
+
+      for (const g of gaps) {
+        const idx = Math.min(binCount - 1, Math.floor(Math.max(0, g - 1) / binSize));
+        counts[idx]++;
+      }
+
+      if (state.chartInstance) {
+        state.chartInstance.destroy();
+      }
+
+      state.chartInstance = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Số lần lặp lại chu kỳ',
+            data: counts,
+            backgroundColor: '#2563EB',
+            hoverBackgroundColor: '#1D4ED8',
+            borderRadius: 6,
+            maxBarThickness: 38
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0F172A',
+              padding: 10,
+              cornerRadius: 8,
+              callbacks: {
+                title: (items) => `Khoảng nghỉ: ${items[0].label}`,
+                label: (ctx) => `Tần suất: ${ctx.parsed.y} lần trong lịch sử`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: '#64748B',
+                font: { family: 'JetBrains Mono', size: 11 }
+              }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                precision: 0,
+                color: '#64748B',
+                font: { family: 'JetBrains Mono', size: 11 }
+              },
+              grid: {
+                color: '#E2E8F0',
+                borderDash: [4, 4]
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Toggle collapsible data panel
+      const toggleBtn = document.getElementById('toggleDataDrawerBtn');
+      const drawer = document.getElementById('dataDrawer');
+      const chevron = document.getElementById('drawerChevron');
+
+      toggleBtn.addEventListener('click', () => {
+        state.drawerOpen = !state.drawerOpen;
+        if (state.drawerOpen) {
+          drawer.classList.remove('hidden');
+          chevron.classList.remove('-rotate-180');
+        } else {
+          drawer.classList.add('hidden');
+          chevron.classList.add('-rotate-180');
+        }
+      });
+
+      // Number search input handling
+      const numInput = document.getElementById('numberSearchInput');
+      numInput.addEventListener('input', (e) => {
+        const cleaned = e.target.value.replace(/\D/g, '').slice(0, 2);
+        e.target.value = cleaned;
+        if (cleaned.length === 2) {
+          selectNumber(cleaned);
+        }
+      });
+
+      numInput.addEventListener('blur', (e) => {
+        const val = e.target.value.trim();
+        if (val === '') {
+          e.target.value = state.selectedNumber;
+        } else {
+          selectNumber(pad2(parseInt(val, 10)));
+        }
+      });
+
+      numInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.target.blur();
+        }
+      });
+
+      // Initialize default 200-day dataset (1 number/day)
+      updateModeButtonsUI();
+      generateMockDataset(200, 1);
+    });
+  </script>
+</body>
+</html>
