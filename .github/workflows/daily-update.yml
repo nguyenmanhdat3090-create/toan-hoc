@@ -1,0 +1,32 @@
+name: Cap nhat du lieu 18h35 hang ngay
+
+on:
+  schedule:
+    # 11:35 UTC tương ứng 18:35 giờ Việt Nam (UTC+7)
+    - cron: '35 11 * * *'
+  workflow_dispatch: # Cho phép bấm nút chạy thủ công để test bất cứ lúc nào
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tai ma nguon repository
+        uses: actions/checkout@v4
+
+      - name: Cai dat Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Chay script lay du lieu
+        run: python update_data.py
+
+      - name: Luu thay doi vao data.json
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Cap nhat du lieu ngay moi" && git push)
