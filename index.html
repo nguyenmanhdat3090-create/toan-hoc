@@ -123,6 +123,10 @@
             <span>1. Nguồn Dữ Liệu Lịch Sử & Tham Số Kịch Bản</span>
           </h2>
           <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Tự động đồng bộ từ <code class="font-mono text-slate-700">data.json</code>, lưu trong trình duyệt hoặc tạo mẫu ngẫu nhiên để kiểm thử.
+          </p>
+        </div>
+
         <!-- Quick Generator Buttons & data.json Sync -->
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" id="reloadJsonBtn" onclick="loadFromDataJson(true)"
@@ -654,8 +658,6 @@
       }
     }
 
-    function showToast(message, isError = false) {
-// ... existing code ... -->
     // =========================================================================
     // DATA GENERATION & PARSING
     // =========================================================================
@@ -761,79 +763,6 @@
     // Theoretical probability of a specific number '00'..'99' appearing at least once in a day with K draws
     function getTheoreticalDailyProb(k) {
       return 1 - Math.pow(0.99, k);
-    }
-
-    // =========================================================================
-    // DATA GENERATION & PARSING
-    // =========================================================================
-    function generateMockDataset(days = 200, kOverride = null) {
-      const k = kOverride !== null ? kOverride : state.numbersPerDay;
-      const newDataset = [];
-
-      for (let d = 0; d < days; d++) {
-        const dayNumbers = [];
-        for (let i = 0; i < k; i++) {
-          const rand = Math.floor(Math.random() * 100);
-          dayNumbers.push(pad2(rand));
-        }
-        newDataset.push(dayNumbers);
-      }
-
-      state.dataset = newDataset;
-      syncTextareaFromDataset();
-      recomputeAllAnalytics();
-      showToast(`Đã tạo dữ liệu giả lập ${days} ngày (${k} số/ngày)`);
-    }
-
-    function syncTextareaFromDataset() {
-      const textarea = document.getElementById('rawDatasetInput');
-      textarea.value = state.dataset.map(row => row.join(' ')).join('\n');
-      document.getElementById('parsedLineCount').textContent = `${state.dataset.length} ngày hợp lệ`;
-    }
-
-    function applyUserDataset() {
-      const raw = document.getElementById('rawDatasetInput').value;
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-
-      if (lines.length < 5) {
-        showToast('Vui lòng nhập ít nhất 5 ngày dữ liệu để phân tích chu kỳ.', true);
-        return;
-      }
-
-      const parsed = [];
-      let totalCount = 0;
-
-      for (const line of lines) {
-        // Split by commas, spaces, semicolons, tabs, pipes
-        const tokens = line.split(/[\s,;|]+/).filter(Boolean);
-        const validNums = [];
-        for (const tok of tokens) {
-          if (/^\d{1,2}$/.test(tok)) {
-            const val = parseInt(tok, 10);
-            if (val >= 0 && val <= 99) {
-              validNums.push(pad2(val));
-            }
-          }
-        }
-        if (validNums.length > 0) {
-          parsed.push(validNums);
-          totalCount += validNums.length;
-        }
-      }
-
-      if (parsed.length < 5) {
-        showToast('Dữ liệu không đủ dòng hợp lệ (cần tối thiểu 5 ngày).', true);
-        return;
-      }
-
-      state.dataset = parsed;
-      const avgPerDay = Math.max(1, Math.round(totalCount / parsed.length));
-      state.numbersPerDay = avgPerDay;
-      updateModeButtonsUI();
-
-      document.getElementById('parsedLineCount').textContent = `${parsed.length} ngày hợp lệ`;
-      recomputeAllAnalytics();
-      showToast(`Đã áp dụng ${parsed.length} ngày dữ liệu (~${avgPerDay} số/ngày)`);
     }
 
     function setNumbersPerDayMode(mode) {
