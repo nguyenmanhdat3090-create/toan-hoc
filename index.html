@@ -86,10 +86,14 @@
           <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
             PHÒNG THÍ NGHIỆM XÁC SUẤT
           </span>
+          <span id="headerSourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+            <span id="headerSourceDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+            <span id="headerSourceText">Đang tải nguồn dữ liệu...</span>
+          </span>
           <span id="headerDatasetBadge" class="text-xs font-mono text-slate-500">200 ngày • 1 số/ngày</span>
         </div>
         <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-1">
-          Mô Phỏng Xác Suất & Phân Tích Chu Kỳ (00–99)
+          Mô Phỏng Xác Suất & Phân Tích Chu Kỳ Lặp Lại (00–99)
         </h1>
       </div>
 
@@ -119,20 +123,20 @@
             <span>1. Nguồn Dữ Liệu Lịch Sử & Tham Số Kịch Bản</span>
           </h2>
           <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Tùy chỉnh số lượng kết quả mỗi ngày, sinh dữ liệu giả lập chuẩn ngẫu nhiên hoặc dán chuỗi số thực tế của bạn.
-          </p>
-        </div>
-
-        <!-- Quick Generator Buttons -->
+        <!-- Quick Generator Buttons & data.json Sync -->
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-medium text-slate-500 mr-1">Tạo dữ liệu giả lập mới:</span>
+          <button type="button" id="reloadJsonBtn" onclick="loadFromDataJson(true)"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 transition">
+            <svg id="reloadJsonIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Tải lại từ data.json</span>
+          </button>
+          <span class="hidden sm:inline text-slate-300">|</span>
+          <span class="text-xs font-medium text-slate-500 mr-1">Tạo mẫu giả lập:</span>
           <button type="button" onclick="generateMockDataset(100)"
             class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition">
             100 ngày
-          </button>
-          <button type="button" onclick="generateMockDataset(200)"
-            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition">
-            200 ngày
           </button>
           <button type="button" onclick="generateMockDataset(300)"
             class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition">
@@ -348,7 +352,7 @@
               <svg id="mcSpinner" class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              <span>Chạy lại 10.000 kịch bản</span>
+              <span>Chạy mô phỏng 10.000 kịch bản ngày mai</span>
             </button>
           </div>
 
@@ -478,23 +482,263 @@
 
   <script>
     // =========================================================================
-    // GLOBAL STATE & CONFIGURATION
+    // GLOBAL STATE & STORAGE CONFIGURATION
     // =========================================================================
+    const STORAGE_KEY = 'prob_cycle_lab_v1';
+
     const state = {
       dataset: [],            // Array of arrays of strings ['00'..'99'], index 0 = oldest day, last = today
+      dates: [],              // Optional array of 'YYYY-MM-DD' strings aligned with dataset
       numbersPerDay: 1,       // 1, 27, or custom K
       isCustomMode: false,
       selectedNumber: '07',   // '00' .. '99'
       statsByNumber: {},      // Computed analytics for all 100 numbers
       chartInstance: null,
-      drawerOpen: true
+      drawerOpen: true,
+      sourceMode: 'init',     // 'json' | 'local' | 'mock'
+      updatedAt: ''
     };
 
     // =========================================================================
-    // UTILITY HELPERS
+    // UTILITY HELPERS & PERSISTENCE (localStorage + data.json)
     // =========================================================================
     function pad2(num) {
       return String(num).padStart(2, '0');
+    }
+
+    function updateSourceBadge(mode, updatedAt = '') {
+      state.sourceMode = mode;
+      state.updatedAt = updatedAt;
+
+      const badge = document.getElementById('headerSourceBadge');
+      const dot = document.getElementById('headerSourceDot');
+      const text = document.getElementById('headerSourceText');
+
+      if (mode === 'json') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        text.textContent = updatedAt
+          ? `Tự động từ data.json • Cập nhật: ${updatedAt}`
+          : 'Tự động từ data.json';
+      } else if (mode === 'local') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        text.textContent = updatedAt
+          ? `Lưu trữ cục bộ (localStorage) • ${updatedAt}`
+          : 'Lưu trữ cục bộ (localStorage)';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-blue-500';
+        text.textContent = 'Dữ liệu giả lập (đã lưu bộ nhớ trình duyệt)';
+      }
+    }
+
+    function saveToLocalStorage() {
+      try {
+        const payload = {
+          dataset: state.dataset,
+          dates: state.dates,
+          numbersPerDay: state.numbersPerDay,
+          isCustomMode: state.isCustomMode,
+          selectedNumber: state.selectedNumber,
+          sourceMode: state.sourceMode,
+          updatedAt: state.updatedAt
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.warn('Không thể ghi vào localStorage:', err);
+      }
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        if (!saved || !Array.isArray(saved.dataset) || saved.dataset.length < 2) {
+          return false;
+        }
+        state.dataset = saved.dataset;
+        state.dates = Array.isArray(saved.dates) ? saved.dates : [];
+        state.numbersPerDay = saved.numbersPerDay || 1;
+        state.isCustomMode = Boolean(saved.isCustomMode);
+        if (saved.selectedNumber) {
+          state.selectedNumber = pad2(parseInt(saved.selectedNumber, 10) || 0);
+          document.getElementById('numberSearchInput').value = state.selectedNumber;
+        }
+        if (state.isCustomMode) {
+          document.getElementById('customCountWrapper').classList.remove('hidden');
+          document.getElementById('customNumbersPerDay').value = state.numbersPerDay;
+        }
+        updateSourceBadge('local', saved.updatedAt || '');
+        updateModeButtonsUI();
+        syncTextareaFromDataset();
+        recomputeAllAnalytics();
+        return true;
+      } catch (err) {
+        console.warn('Lỗi đọc localStorage:', err);
+        return false;
+      }
+    }
+
+    async function loadFromDataJson(manualTrigger = false) {
+      const icon = document.getElementById('reloadJsonIcon');
+      if (manualTrigger && icon) icon.classList.add('animate-spin');
+
+      try {
+        const response = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const json = await response.json();
+        if (!json || !Array.isArray(json.history) || json.history.length === 0) {
+          throw new Error('Mảng history trong data.json trống hoặc sai định dạng');
+        }
+
+        const parsedDataset = [];
+        const parsedDates = [];
+        let totalNums = 0;
+
+        for (const entry of json.history) {
+          if (!entry || !Array.isArray(entry.numbers)) continue;
+          const cleanNums = entry.numbers
+            .map(n => String(n).trim())
+            .filter(tok => /^\d{1,2}$/.test(tok))
+            .map(tok => pad2(parseInt(tok, 10)));
+
+          if (cleanNums.length > 0) {
+            parsedDataset.push(cleanNums);
+            parsedDates.push(entry.date || '');
+            totalNums += cleanNums.length;
+          }
+        }
+
+        if (parsedDataset.length === 0) {
+          throw new Error('Không có ngày hợp lệ trong data.json');
+        }
+
+        state.dataset = parsedDataset;
+        state.dates = parsedDates;
+        const avgPerDay = Math.max(1, Math.round(totalNums / parsedDataset.length));
+        state.numbersPerDay = avgPerDay;
+        state.isCustomMode = avgPerDay !== 1 && avgPerDay !== 27;
+
+        const customWrapper = document.getElementById('customCountWrapper');
+        if (state.isCustomMode) {
+          customWrapper.classList.remove('hidden');
+          document.getElementById('customNumbersPerDay').value = avgPerDay;
+        } else {
+          customWrapper.classList.add('hidden');
+        }
+
+        const updatedAt = json.updated_at || '';
+        updateSourceBadge('json', updatedAt);
+        updateModeButtonsUI();
+        syncTextareaFromDataset();
+        recomputeAllAnalytics();
+        saveToLocalStorage();
+
+        if (manualTrigger) {
+          showToast(`Đã đồng bộ ${parsedDataset.length} ngày từ data.json`);
+        }
+        return true;
+      } catch (err) {
+        if (manualTrigger) {
+          showToast('Không tìm thấy hoặc không đọc được file data.json.', true);
+        }
+        return false;
+      } finally {
+        if (manualTrigger && icon) {
+          setTimeout(() => icon.classList.remove('animate-spin'), 350);
+        }
+      }
+    }
+
+    function showToast(message, isError = false) {
+// ... existing code ... -->
+    // =========================================================================
+    // DATA GENERATION & PARSING
+    // =========================================================================
+    function generateMockDataset(days = 200, kOverride = null, silent = false) {
+      const k = kOverride !== null ? kOverride : state.numbersPerDay;
+      const newDataset = [];
+
+      for (let d = 0; d < days; d++) {
+        const dayNumbers = [];
+        for (let i = 0; i < k; i++) {
+          const rand = Math.floor(Math.random() * 100);
+          dayNumbers.push(pad2(rand));
+        }
+        newDataset.push(dayNumbers);
+      }
+
+      state.dataset = newDataset;
+      state.dates = [];
+      updateSourceBadge('mock', '');
+      updateModeButtonsUI();
+      syncTextareaFromDataset();
+      recomputeAllAnalytics();
+      saveToLocalStorage();
+      if (!silent) {
+        showToast(`Đã tạo dữ liệu giả lập ${days} ngày (${k} số/ngày)`);
+      }
+    }
+
+    function syncTextareaFromDataset() {
+      const textarea = document.getElementById('rawDatasetInput');
+      textarea.value = state.dataset.map(row => row.join(' ')).join('\n');
+      document.getElementById('parsedLineCount').textContent = `${state.dataset.length} ngày hợp lệ`;
+    }
+
+    function applyUserDataset() {
+      const raw = document.getElementById('rawDatasetInput').value;
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      if (lines.length < 5) {
+        showToast('Vui lòng nhập ít nhất 5 ngày dữ liệu để phân tích chu kỳ.', true);
+        return;
+      }
+
+      const parsed = [];
+      let totalCount = 0;
+
+      for (const line of lines) {
+        // Split by commas, spaces, semicolons, tabs, pipes
+        const tokens = line.split(/[\s,;|]+/).filter(Boolean);
+        const validNums = [];
+        for (const tok of tokens) {
+          if (/^\d{1,2}$/.test(tok)) {
+            const val = parseInt(tok, 10);
+            if (val >= 0 && val <= 99) {
+              validNums.push(pad2(val));
+            }
+          }
+        }
+        if (validNums.length > 0) {
+          parsed.push(validNums);
+          totalCount += validNums.length;
+        }
+      }
+
+      if (parsed.length < 5) {
+        showToast('Dữ liệu không đủ dòng hợp lệ (cần tối thiểu 5 ngày).', true);
+        return;
+      }
+
+      state.dataset = parsed;
+      state.dates = [];
+      const avgPerDay = Math.max(1, Math.round(totalCount / parsed.length));
+      state.numbersPerDay = avgPerDay;
+      state.isCustomMode = avgPerDay !== 1 && avgPerDay !== 27;
+
+      const nowStr = new Date().toLocaleString('vi-VN', { hour12: false });
+      updateSourceBadge('local', nowStr);
+      updateModeButtonsUI();
+
+      document.getElementById('parsedLineCount').textContent = `${parsed.length} ngày hợp lệ`;
+      recomputeAllAnalytics();
+      saveToLocalStorage();
+      showToast(`Đã lưu ${parsed.length} ngày dữ liệu vào trình duyệt (~${avgPerDay} số/ngày)`);
     }
 
     function showToast(message, isError = false) {
@@ -855,6 +1099,7 @@
       const normalized = pad2(parseInt(numStr, 10) || 0);
       state.selectedNumber = normalized;
       document.getElementById('numberSearchInput').value = normalized;
+      saveToLocalStorage();
       renderHeatmap();
       renderTop10Ranking();
       renderSelectedNumberDetail();
@@ -1053,7 +1298,7 @@
     // =========================================================================
     // EVENT LISTENERS & INITIALIZATION
     // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       // Toggle collapsible data panel
       const toggleBtn = document.getElementById('toggleDataDrawerBtn');
       const drawer = document.getElementById('dataDrawer');
@@ -1095,9 +1340,17 @@
         }
       });
 
-      // Initialize default 200-day dataset (1 number/day)
-      updateModeButtonsUI();
-      generateMockDataset(200, 1);
+      // Priority 1: Try loading live data.json (for GitHub Pages / GitHub Actions)
+      const loadedJson = await loadFromDataJson(false);
+      if (!loadedJson) {
+        // Priority 2: Restore persisted dataset from localStorage so refresh keeps state
+        const loadedLocal = loadFromLocalStorage();
+        if (!loadedLocal) {
+          // Priority 3: First-time visit fallback -> generate 200-day dataset and persist it
+          updateModeButtonsUI();
+          generateMockDataset(200, 1, true);
+        }
+      }
     });
   </script>
 </body>
