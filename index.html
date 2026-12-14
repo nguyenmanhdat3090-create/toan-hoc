@@ -231,6 +231,65 @@
       </div>
     </section>
 
+    <!-- 1.5 AUTO AI STATISTICAL SYNTHESIS PANEL -->
+    <section id="aiAutoPanel" class="card-surface rounded-2xl overflow-hidden border-indigo-200/80 bg-gradient-to-br from-indigo-50/40 via-white to-blue-50/30">
+      <div class="p-5 sm:p-6 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">AI Tự Động Phân Tích Chuỗi Ngày & Đề Xuất Ngày Mai</h2>
+              <span id="aiStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                <span id="aiStatusDot" class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                <span id="aiStatusText">Đang tự động quét dữ liệu...</span>
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Tự động đọc lịch sử các ngày gần nhất, đối chiếu độ lệch chu kỳ và xếp hạng các con số có xác suất thống kê nổi bật cho ngày kế tiếp.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6">
+        <!-- Loading Skeleton -->
+        <div id="aiLoadingState" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="p-4 rounded-xl border border-slate-200/80 bg-white/80 animate-pulse space-y-2.5">
+            <div class="h-4 w-20 bg-slate-200 rounded"></div>
+            <div class="h-7 w-14 bg-slate-200 rounded"></div>
+            <div class="h-3 w-full bg-slate-100 rounded"></div>
+          </div>
+          <div class="p-4 rounded-xl border border-slate-200/80 bg-white/80 animate-pulse space-y-2.5">
+            <div class="h-4 w-20 bg-slate-200 rounded"></div>
+            <div class="h-7 w-14 bg-slate-200 rounded"></div>
+            <div class="h-3 w-full bg-slate-100 rounded"></div>
+          </div>
+          <div class="p-4 rounded-xl border border-slate-200/80 bg-white/80 animate-pulse space-y-2.5">
+            <div class="h-4 w-20 bg-slate-200 rounded"></div>
+            <div class="h-7 w-14 bg-slate-200 rounded"></div>
+            <div class="h-3 w-full bg-slate-100 rounded"></div>
+          </div>
+          <div class="p-4 rounded-xl border border-slate-200/80 bg-white/80 animate-pulse space-y-2.5">
+            <div class="h-4 w-20 bg-slate-200 rounded"></div>
+            <div class="h-7 w-14 bg-slate-200 rounded"></div>
+            <div class="h-3 w-full bg-slate-100 rounded"></div>
+          </div>
+        </div>
+
+        <!-- AI Result Container -->
+        <div id="aiResultContainer" class="hidden space-y-4">
+          <div id="aiSummaryBanner" class="p-3.5 rounded-xl bg-white border border-indigo-100 text-xs sm:text-sm text-slate-700 leading-relaxed">
+          </div>
+          <div id="aiTopNumbersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- 2. DEEP-DIVE SINGLE NUMBER ANALYZER & MONTE CARLO -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
@@ -489,6 +548,8 @@
     // GLOBAL STATE & STORAGE CONFIGURATION
     // =========================================================================
     const STORAGE_KEY = 'prob_cycle_lab_v1';
+    const AI_CACHE_KEY = 'prob_cycle_ai_cache_v1';
+    const apiKey = ""; // Runtime environment provides key automatically
 
     const state = {
       dataset: [],            // Array of arrays of strings ['00'..'99'], index 0 = oldest day, last = today
@@ -500,7 +561,8 @@
       chartInstance: null,
       drawerOpen: true,
       sourceMode: 'init',     // 'json' | 'local' | 'mock'
-      updatedAt: ''
+      updatedAt: '',
+      aiRequestSeq: 0
     };
 
     // =========================================================================
@@ -661,6 +723,139 @@
     // =========================================================================
     // DATA GENERATION & PARSING
     // =========================================================================
+    function showToast(message, isWarning = false) {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      const msg = document.getElementById('toastMsg');
+      if (!toast || !msg) return;
+
+      msg.textContent = message;
+      icon.className = isWarning
+        ? 'w-2 h-2 rounded-full bg-amber-400'
+        : 'w-2 h-2 rounded-full bg-emerald-400';
+
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3200);
+    }
+
+    function getTheoreticalDailyProb(k) {
+      const safeK = Math.max(1, Number(k) || 1);
+      return 1 - Math.pow(99 / 100, safeK);
+    }
+
+    function updateModeButtonsUI() {
+      const m1 = document.getElementById('mode1Btn');
+      const m27 = document.getElementById('mode27Btn');
+      const mCustom = document.getElementById('modeCustomBtn');
+      const buttons = [m1, m27, mCustom];
+
+      buttons.forEach(btn => {
+        if (!btn) return;
+        btn.className = 'mode-btn px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-left transition';
+      });
+
+      const activeBtn = state.isCustomMode
+        ? mCustom
+        : (state.numbersPerDay === 27 ? m27 : m1);
+
+      if (activeBtn) {
+        activeBtn.className = 'mode-btn px-3 py-2.5 rounded-xl border-2 border-blue-600 bg-blue-50/70 text-blue-900 text-left transition shadow-sm';
+      }
+
+      const theoryPct = (getTheoreticalDailyProb(state.numbersPerDay) * 100).toFixed(2);
+      const descEl = document.getElementById('theoryFormulaDesc');
+      if (descEl) {
+        descEl.innerHTML = `Với <strong class="font-mono text-slate-800">K = ${state.numbersPerDay}</strong> số quay mỗi ngày (cho phép lặp trong ngày nếu K &gt; 1), xác suất một số bất kỳ xuất hiện ít nhất 1 lần trong ngày là: <span class="font-mono font-semibold text-blue-700">1 - (99/100)^${state.numbersPerDay} = ${theoryPct}%</span>.`;
+      }
+
+      const headerBadge = document.getElementById('headerDatasetBadge');
+      if (headerBadge) {
+        headerBadge.textContent = `${state.dataset.length} ngày • ${state.numbersPerDay} số/ngày`;
+      }
+    }
+
+    function setNumbersPerDayMode(mode) {
+      const customWrapper = document.getElementById('customCountWrapper');
+      if (mode === 'custom') {
+        state.isCustomMode = true;
+        customWrapper.classList.remove('hidden');
+        updateModeButtonsUI();
+        return;
+      }
+
+      state.isCustomMode = false;
+      customWrapper.classList.add('hidden');
+      const k = Number(mode) || 1;
+      generateMockDataset(Math.max(100, state.dataset.length || 200), k, false);
+    }
+
+    function applyCustomCount() {
+      const input = document.getElementById('customNumbersPerDay');
+      const k = Math.min(50, Math.max(1, parseInt(input.value, 10) || 5));
+      input.value = k;
+      state.isCustomMode = true;
+      generateMockDataset(Math.max(100, state.dataset.length || 200), k, false);
+    }
+
+    function syncTextareaFromDataset() {
+      const textarea = document.getElementById('rawDatasetInput');
+      const lineCountEl = document.getElementById('parsedLineCount');
+      if (textarea) {
+        textarea.value = state.dataset.map(day => day.join(', ')).join('\n');
+      }
+      if (lineCountEl) {
+        lineCountEl.textContent = `${state.dataset.length} ngày hợp lệ`;
+      }
+      updateModeButtonsUI();
+    }
+
+    function applyUserDataset() {
+      const raw = document.getElementById('rawDatasetInput').value || '';
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      let totalNumbers = 0;
+
+      for (const line of lines) {
+        const tokens = line.split(/[\s,;|\-]+/).filter(Boolean);
+        const validNums = tokens
+          .filter(tok => /^\d{1,2}$/.test(tok))
+          .map(tok => pad2(parseInt(tok, 10)));
+
+        if (validNums.length > 0) {
+          parsed.push(validNums);
+          totalNumbers += validNums.length;
+        }
+      }
+
+      if (parsed.length < 2) {
+        showToast('Vui lòng nhập ít nhất 2 ngày dữ liệu hợp lệ (các số 00–99).', true);
+        return;
+      }
+
+      state.dataset = parsed;
+      state.dates = [];
+      const avgK = Math.max(1, Math.round(totalNumbers / parsed.length));
+      state.numbersPerDay = avgK;
+      state.isCustomMode = avgK !== 1 && avgK !== 27;
+
+      const customWrapper = document.getElementById('customCountWrapper');
+      if (state.isCustomMode) {
+        customWrapper.classList.remove('hidden');
+        document.getElementById('customNumbersPerDay').value = avgK;
+      } else {
+        customWrapper.classList.add('hidden');
+      }
+
+      updateSourceBadge('local', 'Dữ liệu nhập thủ công');
+      syncTextareaFromDataset();
+      recomputeAllAnalytics();
+      saveToLocalStorage();
+      showToast(`Đã áp dụng ${parsed.length} ngày dữ liệu (${avgK} số/ngày)`);
+    }
+
     function generateMockDataset(days = 200, kOverride = null, silent = false) {
       const k = kOverride !== null ? kOverride : state.numbersPerDay;
       const newDataset = [];
@@ -676,221 +871,85 @@
 
       state.dataset = newDataset;
       state.dates = [];
+      state.numbersPerDay = k;
       updateSourceBadge('mock', '');
-      updateModeButtonsUI();
       syncTextareaFromDataset();
       recomputeAllAnalytics();
       saveToLocalStorage();
+
       if (!silent) {
         showToast(`Đã tạo dữ liệu giả lập ${days} ngày (${k} số/ngày)`);
       }
     }
 
-    function syncTextareaFromDataset() {
-      const textarea = document.getElementById('rawDatasetInput');
-      textarea.value = state.dataset.map(row => row.join(' ')).join('\n');
-      document.getElementById('parsedLineCount').textContent = `${state.dataset.length} ngày hợp lệ`;
-    }
-
-    function applyUserDataset() {
-      const raw = document.getElementById('rawDatasetInput').value;
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-
-      if (lines.length < 5) {
-        showToast('Vui lòng nhập ít nhất 5 ngày dữ liệu để phân tích chu kỳ.', true);
-        return;
-      }
-
-      const parsed = [];
-      let totalCount = 0;
-
-      for (const line of lines) {
-        // Split by commas, spaces, semicolons, tabs, pipes
-        const tokens = line.split(/[\s,;|]+/).filter(Boolean);
-        const validNums = [];
-        for (const tok of tokens) {
-          if (/^\d{1,2}$/.test(tok)) {
-            const val = parseInt(tok, 10);
-            if (val >= 0 && val <= 99) {
-              validNums.push(pad2(val));
-            }
-          }
-        }
-        if (validNums.length > 0) {
-          parsed.push(validNums);
-          totalCount += validNums.length;
-        }
-      }
-
-      if (parsed.length < 5) {
-        showToast('Dữ liệu không đủ dòng hợp lệ (cần tối thiểu 5 ngày).', true);
-        return;
-      }
-
-      state.dataset = parsed;
-      state.dates = [];
-      const avgPerDay = Math.max(1, Math.round(totalCount / parsed.length));
-      state.numbersPerDay = avgPerDay;
-      state.isCustomMode = avgPerDay !== 1 && avgPerDay !== 27;
-
-      const nowStr = new Date().toLocaleString('vi-VN', { hour12: false });
-      updateSourceBadge('local', nowStr);
-      updateModeButtonsUI();
-
-      document.getElementById('parsedLineCount').textContent = `${parsed.length} ngày hợp lệ`;
-      recomputeAllAnalytics();
-      saveToLocalStorage();
-      showToast(`Đã lưu ${parsed.length} ngày dữ liệu vào trình duyệt (~${avgPerDay} số/ngày)`);
-    }
-
-    function showToast(message, isError = false) {
-      const toast = document.getElementById('toast');
-      const toastMsg = document.getElementById('toastMsg');
-      const toastIcon = document.getElementById('toastIcon');
-
-      toastMsg.textContent = message;
-      toastIcon.className = isError
-        ? 'w-2 h-2 rounded-full bg-rose-400'
-        : 'w-2 h-2 rounded-full bg-emerald-400';
-
-      toast.classList.remove('translate-y-20', 'opacity-0');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => {
-        toast.classList.add('translate-y-20', 'opacity-0');
-      }, 2800);
-    }
-
-    // Theoretical probability of a specific number '00'..'99' appearing at least once in a day with K draws
-    function getTheoreticalDailyProb(k) {
-      return 1 - Math.pow(0.99, k);
-    }
-
-    function setNumbersPerDayMode(mode) {
-      const customWrapper = document.getElementById('customCountWrapper');
-      if (mode === 'custom') {
-        state.isCustomMode = true;
-        customWrapper.classList.remove('hidden');
-        const val = parseInt(document.getElementById('customNumbersPerDay').value, 10) || 5;
-        state.numbersPerDay = Math.min(50, Math.max(1, val));
-      } else {
-        state.isCustomMode = false;
-        customWrapper.classList.add('hidden');
-        state.numbersPerDay = mode;
-        generateMockDataset(state.dataset.length || 200, mode);
-      }
-      updateModeButtonsUI();
-    }
-
-    function applyCustomCount() {
-      const input = document.getElementById('customNumbersPerDay');
-      let val = parseInt(input.value, 10);
-      if (isNaN(val) || val < 1) val = 1;
-      if (val > 50) val = 50;
-      input.value = val;
-      state.numbersPerDay = val;
-      updateModeButtonsUI();
-      generateMockDataset(state.dataset.length || 200, val);
-    }
-
-    function updateModeButtonsUI() {
-      const m1 = document.getElementById('mode1Btn');
-      const m27 = document.getElementById('mode27Btn');
-      const mC = document.getElementById('modeCustomBtn');
-
-      const activeClass = 'border-blue-600 bg-blue-50 text-blue-900 shadow-sm';
-      const inactiveClass = 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
-
-      [m1, m27, mC].forEach(btn => {
-        btn.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${inactiveClass}`;
-      });
-
-      if (state.isCustomMode) {
-        mC.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${activeClass}`;
-      } else if (state.numbersPerDay === 1) {
-        m1.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${activeClass}`;
-      } else if (state.numbersPerDay === 27) {
-        m27.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${activeClass}`;
-      } else {
-        mC.className = `mode-btn px-3 py-2.5 rounded-xl border text-left transition ${activeClass}`;
-      }
-
-      const pTheory = getTheoreticalDailyProb(state.numbersPerDay) * 100;
-      document.getElementById('theoryFormulaDesc').innerHTML = `
-        Với <strong class="font-mono text-slate-800">K = ${state.numbersPerDay}</strong> số quay mỗi ngày, xác suất lý thuyết để một số bất kỳ xuất hiện ít nhất 1 lần trong ngày là:
-        <span class="font-mono font-semibold text-blue-700">1 - (99/100)^${state.numbersPerDay} = ${pTheory.toFixed(2)}%</span>.
-      `;
-      document.getElementById('headerDatasetBadge').textContent =
-        `${state.dataset.length} ngày • ${state.numbersPerDay} số/ngày`;
-    }
-
     // =========================================================================
-    // STATISTICAL & MARKOV CYCLE ENGINE
+    // CORE ANALYTICS ENGINE: CYCLE & EMPIRICAL MARKOV TRANSITIONS
     // =========================================================================
     function recomputeAllAnalytics() {
-      const N = state.dataset.length;
+      const totalDays = state.dataset.length;
+      if (totalDays === 0) return;
+
       const pTheory = getTheoreticalDailyProb(state.numbersPerDay);
-      const expectedCycle = 1 / pTheory;
-
-      // Pre-convert each day into a Set for O(1) presence lookup
-      const daySets = state.dataset.map(arr => new Set(arr));
-
+      const expectedCycle = 1 / Math.max(0.0001, pTheory);
       const stats = {};
 
       for (let num = 0; num < 100; num++) {
         const key = pad2(num);
         const hitIndices = [];
 
-        for (let d = 0; d < N; d++) {
-          if (daySets[d].has(key)) {
+        for (let d = 0; d < totalDays; d++) {
+          if (state.dataset[d].includes(key)) {
             hitIndices.push(d);
           }
         }
 
-        // 1. Current gap (days elapsed since last appearance)
-        const currentGap = hitIndices.length === 0
-          ? N
-          : (N - 1) - hitIndices[hitIndices.length - 1];
-
-        // 2. Completed cycle intervals between consecutive appearances
+        // Calculate gaps between consecutive hit days
         const gapsBetweenHits = [];
         for (let i = 1; i < hitIndices.length; i++) {
-          gapsBetweenHits.push(hitIndices[i] - hitIndices[i - 1]);
+          gapsBetweenHits.push(hitIndices[i] - hitIndices[i - 1] - 1);
         }
 
-        // Max gap includes leading gap, internal gaps, and current trailing gap
-        let maxGap = currentGap;
-        if (hitIndices.length > 0 && hitIndices[0] > maxGap) {
-          maxGap = hitIndices[0];
-        }
-        for (const g of gapsBetweenHits) {
-          if (g > maxGap) maxGap = g;
-        }
+        // Current gap (days since last appearance up to today)
+        const currentGap = hitIndices.length > 0
+          ? (totalDays - 1 - hitIndices[hitIndices.length - 1])
+          : totalDays;
 
+        const maxGap = Math.max(...gapsBetweenHits, currentGap, 0);
         const avgCycle = gapsBetweenHits.length > 0
-          ? gapsBetweenHits.reduce((a, b) => a + b, 0) / gapsBetweenHits.length
+          ? (gapsBetweenHits.reduce((a, b) => a + b, 0) / gapsBetweenHits.length)
           : expectedCycle;
 
-        // 3. Empirical Conditional Next-Day Probability (Markov State Matching)
-        // Track daily gap before day d for d = 0 .. N-2, and check if key appeared on day d+1
+        // Build historical state transitions: (gap at end of day d) -> (appeared on day d+1?)
+        const gapTransitions = [];
         let runningGap = 0;
-        const gapTransitions = []; // { gapBeforeToday, hitTomorrow }
-
-        for (let d = 0; d < N - 1; d++) {
-          const hitToday = daySets[d].has(key);
-          runningGap = hitToday ? 0 : runningGap + 1;
-          const hitTomorrow = daySets[d + 1].has(key);
+        for (let d = 0; d < totalDays - 1; d++) {
+          if (state.dataset[d].includes(key)) {
+            runningGap = 0;
+          } else {
+            runningGap++;
+          }
+          const hitTomorrow = state.dataset[d + 1].includes(key);
           gapTransitions.push({ gap: runningGap, hitTomorrow });
         }
 
-        // Match historical states where gap >= currentGap (or within a adaptive window if sample is small)
-        let matchingStates = gapTransitions.filter(t => t.gap >= currentGap);
-        let sampleScopeLabel = `nghỉ ≥ ${currentGap} ngày`;
+        // Match historical states: separate exact match for gap === 0 (consecutive days)
+        // from cumulative threshold (gap >= currentGap) for resting numbers
+        let matchingStates;
+        let sampleScopeLabel;
 
-        // If currentGap is very high (rare event with < 5 historical occurrences), broaden window slightly for stable estimation
-        if (matchingStates.length < 5 && currentGap > 0) {
-          const lowerBound = Math.max(0, Math.floor(currentGap * 0.7));
-          matchingStates = gapTransitions.filter(t => t.gap >= lowerBound);
-          sampleScopeLabel = `nghỉ ≥ ${lowerBound} ngày`;
+        if (currentGap === 0) {
+          matchingStates = gapTransitions.filter(t => t.gap === 0);
+          sampleScopeLabel = 'vừa về hôm trước (0 ngày)';
+        } else {
+          matchingStates = gapTransitions.filter(t => t.gap >= currentGap);
+          sampleScopeLabel = `nghỉ ≥ ${currentGap} ngày`;
+
+          // If currentGap is very high (rare event with < 5 historical occurrences), broaden window slightly
+          if (matchingStates.length < 5) {
+            const lowerBound = Math.max(1, Math.floor(currentGap * 0.7));
+            matchingStates = gapTransitions.filter(t => t.gap >= lowerBound);
+            sampleScopeLabel = `nghỉ ≥ ${lowerBound} ngày`;
+          }
         }
 
         // Also blend with global pooled empirical hazard rate across all 100 numbers for statistical smoothing
@@ -922,6 +981,206 @@
       renderHeatmap();
       renderTop10Ranking();
       renderSelectedNumberDetail();
+      triggerAutoAIAnalysis();
+    }
+
+    // =========================================================================
+    // AUTOMATIC GEMINI AI TIME-SERIES & CYCLE ANALYZER
+    // =========================================================================
+    function computeDatasetSignature() {
+      const n = state.dataset.length;
+      const tail = state.dataset.slice(-15).map(r => r.join(',')).join('|');
+      return `${n}_${state.numbersPerDay}_${tail}`;
+    }
+
+    async function fetchGeminiWithBackoff(url, payload, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          return await res.json();
+        }
+        if (attempt === maxRetries || (res.status !== 429 && res.status < 500)) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        await new Promise(r => setTimeout(r, delay));
+        delay *= 2;
+      }
+    }
+
+    function renderAIAnalysisResult(aiData, isCached = false) {
+      const loadingEl = document.getElementById('aiLoadingState');
+      const resultEl = document.getElementById('aiResultContainer');
+      const statusBadge = document.getElementById('aiStatusBadge');
+      const statusDot = document.getElementById('aiStatusDot');
+      const statusText = document.getElementById('aiStatusText');
+      const summaryEl = document.getElementById('aiSummaryBanner');
+      const gridEl = document.getElementById('aiTopNumbersGrid');
+
+      loadingEl.classList.add('hidden');
+      resultEl.classList.remove('hidden');
+
+      statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+      statusDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+      statusText.textContent = isCached ? 'AI đã phân tích (từ bộ nhớ)' : 'AI đã hoàn tất phân tích tự động';
+
+      summaryEl.innerHTML = `<strong class="text-indigo-900">Tổng quan xu hướng chuỗi dữ liệu:</strong> ${aiData.overallTrend}`;
+
+      const picks = Array.isArray(aiData.topCandidates) ? aiData.topCandidates.slice(0, 4) : [];
+      gridEl.innerHTML = picks.map((pick, index) => {
+        const num = pad2(parseInt(pick.number, 10) || 0);
+        const stat = state.statsByNumber[num];
+        const probPct = stat ? (stat.empiricalProb * 100).toFixed(2) : (Number(pick.estimatedProbabilityPct || 0).toFixed(2));
+        const gapDays = stat ? stat.currentGap : '-';
+
+        return `
+          <button type="button" onclick="selectNumber('${num}')"
+            class="text-left p-4 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 hover:shadow-md transition flex flex-col justify-between gap-2.5 group">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="w-10 h-10 rounded-xl bg-indigo-600 group-hover:bg-indigo-700 text-white font-mono font-bold text-base flex items-center justify-center shadow-sm">
+                  ${num}
+                </span>
+                <div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Ưu tiên #${index + 1}</span>
+                  <div class="text-xs font-semibold text-slate-800">Nghỉ ${gapDays} ngày</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="font-mono text-base font-bold text-indigo-700">${probPct}%</div>
+                <div class="text-[10px] font-medium text-slate-400">${pick.patternTag || 'Chu kỳ đẹp'}</div>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed line-clamp-3">
+              ${pick.reasoning}
+            </p>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function buildStatisticalFallbackAI() {
+      const ranked = Object.values(state.statsByNumber)
+        .slice()
+        .sort((a, b) => (b.empiricalProb - a.empiricalProb) || (b.currentGap - a.currentGap))
+        .slice(0, 4);
+
+      return {
+        overallTrend: `Dữ liệu gồm ${state.dataset.length} ngày (${state.numbersPerDay} số/ngày), xác suất lý thuyết nền là ${(getTheoreticalDailyProb(state.numbersPerDay) * 100).toFixed(2)}%. Hệ thống ưu tiên các số có tỷ lệ chuyển tiếp Markov thực nghiệm cao nhất và đang tiệm cận ngưỡng chu kỳ trung bình.`,
+        topCandidates: ranked.map(item => ({
+          number: item.number,
+          estimatedProbabilityPct: Number((item.empiricalProb * 100).toFixed(2)),
+          patternTag: item.currentGap >= item.avgCycle ? 'Vượt ngưỡng TB' : 'Tần suất cao',
+          reasoning: `Đang nghỉ ${item.currentGap} ngày (chu kỳ TB ${item.avgCycle.toFixed(1)} ngày), đạt tỷ lệ thực nghiệm ${(item.empiricalProb * 100).toFixed(2)}% trên ${item.rawSampleCount} mẫu quá khứ.`
+        }))
+      };
+    }
+
+    async function triggerAutoAIAnalysis() {
+      const seq = ++state.aiRequestSeq;
+      const signature = computeDatasetSignature();
+
+      const loadingEl = document.getElementById('aiLoadingState');
+      const resultEl = document.getElementById('aiResultContainer');
+      const statusBadge = document.getElementById('aiStatusBadge');
+      const statusDot = document.getElementById('aiStatusDot');
+      const statusText = document.getElementById('aiStatusText');
+
+      // Check local cache first so page reloads render instantly without redundant calls
+      try {
+        const cachedRaw = localStorage.getItem(AI_CACHE_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && cached.signature === signature && cached.data) {
+            renderAIAnalysisResult(cached.data, true);
+            return;
+          }
+        }
+      } catch (e) {
+        // Ignore storage read errors
+      }
+
+      loadingEl.classList.remove('hidden');
+      resultEl.classList.add('hidden');
+      statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200';
+      statusDot.className = 'w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse';
+      statusText.textContent = 'AI đang tự động đọc dữ liệu & tính xác suất...';
+
+      // Prepare compact statistical digest of recent days + top candidates for Gemini
+      const recentDays = state.dataset.slice(-20).map((nums, idx) => {
+        const dayIndex = state.dataset.length - Math.min(20, state.dataset.length) + idx;
+        const label = state.dates[dayIndex] || `Ngày ${dayIndex + 1}`;
+        return `${label}: [${nums.join(', ')}]`;
+      }).join('\n');
+
+      const topStatsSummary = Object.values(state.statsByNumber)
+        .slice()
+        .sort((a, b) => (b.empiricalProb - a.empiricalProb) || (b.currentGap - a.currentGap))
+        .slice(0, 15)
+        .map(s => `Số ${s.number}: nghỉ ${s.currentGap}d, chu kỳ TB ${s.avgCycle.toFixed(1)}d, gan max ${s.maxGap}d, xác suất Markov ${(s.empiricalProb * 100).toFixed(2)}% (${s.rawPositiveHits}/${s.rawSampleCount} mẫu)`)
+        .join('\n');
+
+      const prompt = `Bạn là chuyên gia phân tích thống kê chuỗi thời gian và xác suất thực nghiệm.
+Dưới đây là dữ liệu lịch sử thực tế (${state.dataset.length} ngày, mỗi ngày ${state.numbersPerDay} số trong dải 00-99, xác suất ngẫu nhiên lý thuyết mỗi số là ${(getTheoreticalDailyProb(state.numbersPerDay) * 100).toFixed(2)}%).
+
+20 NGÀY GẦN NHẤT:
+${recentDays}
+
+TOP 15 SỐ CÓ CHỈ SỐ CHU KỲ / MARKOV CAO NHẤT:
+${topStatsSummary}
+
+Hãy tự động phân tích chuỗi kết quả các ngày trước và chọn ra đúng 4 con số (00-99) có triển vọng thống kê cao nhất cho ngày tiếp theo. Giải thích ngắn gọn, khách quan dựa trên chu kỳ nghỉ (gap), chu kỳ trung bình và xác suất thực nghiệm.`;
+
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              overallTrend: { type: "STRING" },
+              topCandidates: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    number: { type: "STRING" },
+                    estimatedProbabilityPct: { type: "NUMBER" },
+                    patternTag: { type: "STRING" },
+                    reasoning: { type: "STRING" }
+                  },
+                  required: ["number", "estimatedProbabilityPct", "patternTag", "reasoning"]
+                }
+              }
+            },
+            required: ["overallTrend", "topCandidates"]
+          }
+        }
+      };
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const result = await fetchGeminiWithBackoff(url, payload);
+        if (seq !== state.aiRequestSeq) return; // Ignore stale response if dataset changed mid-flight
+
+        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('Empty AI response');
+
+        const parsedAI = JSON.parse(text);
+        try {
+          localStorage.setItem(AI_CACHE_KEY, JSON.stringify({ signature, data: parsedAI }));
+        } catch (e) {}
+
+        renderAIAnalysisResult(parsedAI, false);
+      } catch (err) {
+        if (seq !== state.aiRequestSeq) return;
+        const fallback = buildStatisticalFallbackAI();
+        renderAIAnalysisResult(fallback, false);
+      }
     }
 
     // =========================================================================
