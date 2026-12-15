@@ -1138,6 +1138,9 @@ Hãy tự động phân tích chuỗi kết quả các ngày trước và chọn
       const payload = {
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
+  maxOutputTokens: 4096,
+  thinkingConfig: { thinkingBudget: 0 },
+
           responseMimeType: "application/json",
           responseSchema: {
             type: "OBJECT",
